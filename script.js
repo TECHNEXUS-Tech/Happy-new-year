@@ -3,10 +3,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 /* =========================================================================
    CONFIGURATION (Make sure new-year-music.mp3 is inside the New_year folder)
    ========================================================================= */
-// Hidden on live GitHub Pages launch. Append ?preview=1 to test on mobile,
-// or press Shift + P (3s countdown) / Shift + O (open now) on desktop.
-const SHOW_PREVIEW_CONTROLS = new URLSearchParams(window.location.search).get('preview') === '1';
-
 // Relative path so it works on Live Server AND live on GitHub Pages:
 const BACKGROUND_MUSIC_PATH = './new-year-music.mp3';
 const BACKGROUND_MUSIC_VOLUME = 0.45;                 // Target music volume (0.0 to 1.0)
@@ -35,7 +31,6 @@ const BOW_Y = POCKET_BOTTOM + POCKET_H * 0.56;
 /* =========================================================================
    APPLICATION STATE
    ========================================================================= */
-let activeTargetMs = IST_MIDNIGHT_TARGET_MS;
 let isUnlocked = false;
 let isUnfolding = false;
 let hasOpened = false;
@@ -79,8 +74,6 @@ const lockedToast = document.getElementById('locked-toast');
 const letterStage = document.getElementById('letter-stage');
 const letterLines = Array.from(document.querySelectorAll('.letter-line'));
 
-const btnPreviewMidnight = document.getElementById('btn-preview-midnight');
-const btnOpenNow = document.getElementById('btn-open-now');
 const btnReplay = document.getElementById('btn-replay');
 const btnCloseReseal = document.getElementById('btn-close-reseal');
 
@@ -506,7 +499,6 @@ function createSatinSilkTextures() {
   diffCanvas.width = dw; diffCanvas.height = dh;
   const ctx = diffCanvas.getContext('2d');
 
-  // Rich champagne-bronze silk with subtle natural sheen gradation across ribbon width
   const silkGrad = ctx.createLinearGradient(0, 0, 0, dh);
   silkGrad.addColorStop(0.00, '#593D1A');
   silkGrad.addColorStop(0.07, '#8E6736');
@@ -519,7 +511,6 @@ function createSatinSilkTextures() {
   ctx.fillStyle = silkGrad;
   ctx.fillRect(0, 0, dw, dh);
 
-  // Subtle lengthwise silk warp sheen filaments
   for (let y = 2; y < dh; y += 3) {
     const a = 0.05 + (y % 9 === 0 ? 0.06 : 0.02);
     ctx.strokeStyle = y % 6 === 0 ? `rgba(255, 244, 214, ${a})` : `rgba(54, 34, 12, ${a * 0.6})`;
@@ -530,7 +521,6 @@ function createSatinSilkTextures() {
     ctx.stroke();
   }
 
-  // Fine woven selvedge border stitching
   ctx.strokeStyle = 'rgba(246, 224, 174, 0.36)';
   ctx.lineWidth = 2.5;
   ctx.setLineDash([4, 3]);
@@ -542,7 +532,6 @@ function createSatinSilkTextures() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Fine woven silk twill Normal Map
   const nw = 256, nh = 256;
   const normCanvas = document.createElement('canvas');
   normCanvas.width = nw; normCanvas.height = nh;
@@ -934,9 +923,6 @@ function createSubdividedDiscGeometry(radius, radialSegs, thetaSegs) {
   return geo;
 }
 
-/**
- * COUTURE PINCHED-PLEAT SATIN BOW LOOP (CatmullRomCurve3-Lofted Silk Cushion)
- */
 function createCoutureBowLoopGeometry(sideSign = 1) {
   const spinePoints = [
     new THREE.Vector3(0.00,  0.00, 0.032),
@@ -1014,9 +1000,6 @@ function createCoutureBowLoopGeometry(sideSign = 1) {
   return geo;
 }
 
-/**
- * SUPPLE FLAT SILK RIBBON STRIP (CatmullRomCurve3-Lofted)
- */
 function createFlatSilkRibbonGeometry(controlPoints, widthFn, uSegs, vSegs, biasCutSign = 0) {
   const curve = new THREE.CatmullRomCurve3(controlPoints, false, 'centripetal', 0.5);
   const positions = [];
@@ -1368,7 +1351,7 @@ function initThreeScene() {
   bottomFoldPivot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bottomContour), seamLineMat));
   envelopeRoot.add(bottomFoldPivot);
 
-  // 7. UPGRADED COUTURE 3D SATIN SILK RIBBON & BOW (Solid Pinched Pleats + Flat Flowing Tails)
+  // 7. COUTURE 3D SATIN SILK RIBBON & BOW (Solid Pinched Pleats + Flat Flowing Tails)
   ribbonGroup = new THREE.Group();
   ribbonGroup.position.set(0, BOW_Y, 0.042);
 
@@ -1762,7 +1745,7 @@ function updateResponsiveLayout() {
 }
 
 /* =========================================================================
-   STRICT 12:00 AM IST COUNTDOWN
+   STRICT 12:00 AM IST COUNTDOWN (NO BYPASSES)
    ========================================================================= */
 function formatHMS(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -1775,16 +1758,16 @@ function formatHMS(ms) {
 
 function updateCountdown() {
   if (isUnlocked || isUnfolding || hasOpened) return;
-  const remaining = activeTargetMs - Date.now();
+  const remaining = IST_MIDNIGHT_TARGET_MS - Date.now();
 
   if (remaining > 0) {
     countdownDisplay.textContent = formatHMS(remaining);
   } else {
-    unlockAtMidnight(false);
+    unlockAtMidnight();
   }
 }
 
-function unlockAtMidnight(skipCue) {
+function unlockAtMidnight() {
   if (isUnlocked) return;
   isUnlocked = true;
   countdownDisplay.textContent = '00:00:00';
@@ -1797,11 +1780,9 @@ function unlockAtMidnight(skipCue) {
   waxSealGroup.getWorldPosition(sealPos);
   triggerSealDustDissolve(unlockBurstSystem, sealPos, 0.36, 1.5);
 
-  if (!skipCue) {
-    setTimeout(() => {
-      if (!isUnfolding && !hasOpened) unlockCue.classList.add('visible');
-    }, 450);
-  }
+  setTimeout(() => {
+    if (!isUnfolding && !hasOpened) unlockCue.classList.add('visible');
+  }, 450);
 }
 
 /* =========================================================================
@@ -2032,36 +2013,12 @@ function resetEnvelopeGeometry() {
 
 function updateTopLeftControls() {
   if (hasOpened) {
-    btnPreviewMidnight.classList.add('hidden');
-    btnOpenNow.classList.add('hidden');
     btnReplay.classList.remove('hidden');
     btnCloseReseal.classList.remove('hidden');
   } else {
     btnReplay.classList.add('hidden');
     btnCloseReseal.classList.add('hidden');
-    if (SHOW_PREVIEW_CONTROLS) {
-      btnPreviewMidnight.classList.remove('hidden');
-      btnOpenNow.classList.remove('hidden');
-    }
   }
-}
-
-function triggerMidnightPreview() {
-  fadeOutBackgroundMusic();
-  resetEnvelopeGeometry();
-  isUnlocked = false;
-  hud.classList.remove('hud-hidden');
-  unlockCue.classList.remove('visible');
-  lockedToast.classList.remove('show');
-  hudCaption.textContent = 'Unlocks at 12:00 AM IST';
-  activeTargetMs = Date.now() + 3200;
-  updateTopLeftControls();
-}
-
-function triggerOpenNow() {
-  resetEnvelopeGeometry();
-  unlockAtMidnight(true);
-  startUnfoldingSequence();
 }
 
 /* =========================================================================
@@ -2110,11 +2067,12 @@ function animate() {
    EVENT BINDINGS & BOOTSTRAP
    ========================================================================= */
 function bindEvents() {
+  // Strip any leftover preview buttons from DOM so nothing can bypass the midnight lock
+  document.getElementById('btn-preview-midnight')?.remove();
+  document.getElementById('btn-open-now')?.remove();
+
   window.addEventListener('resize', updateResponsiveLayout);
   container.addEventListener('click', (e) => handleTap(e.clientX, e.clientY));
-
-  btnPreviewMidnight.addEventListener('click', triggerMidnightPreview);
-  btnOpenNow.addEventListener('click', triggerOpenNow);
 
   btnReplay.addEventListener('click', () => {
     letterStage.classList.remove('visible');
@@ -2137,15 +2095,6 @@ function bindEvents() {
       unlockCue.classList.add('visible');
       updateTopLeftControls();
     }, 480);
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (document.activeElement === nameInput) return;
-    if (e.shiftKey && (e.key === 'P' || e.key === 'p')) {
-      triggerMidnightPreview();
-    } else if (e.shiftKey && (e.key === 'O' || e.key === 'o')) {
-      triggerOpenNow();
-    }
   });
 
   updateTopLeftControls();
